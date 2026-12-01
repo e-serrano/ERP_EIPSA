@@ -10,21 +10,41 @@ from PySide6 import QtCore, QtGui, QtWidgets
 import pandas as pd
 from windows.OTFabOrder_Window import Ui_OTFabOrder_Window
 import os
-from config.config_functions import get_path
+from config.config_functions import config_database, get_path
 from utils.Show_Message import MessageHelper
+from utils.Database_Manager import Database_Connection
 
 HEADERS = {
     "Caudal": (["Tag", "PTTAG (Dim.)", "CFabPlaca", "QPlaca"], [1, 2]),
     "Temperatura": (["Tag", "PTTAG (Dim.)", "CFabVaina", "QVaina", "CFabSensor", "QSensor"], [1, 2, 4]),
-    "Nivel": (["Tag", "PTTAG (Dim.)", "CFabEq", "CFabCuerpo", "QCuerpo", "CFabCubierta",
-                "QCubierta", "CFabTorn", "QTorn", "CFabNipHex", "QNipHex",
-                "CFabVálv", "QVálv", "CFabBrida", "QBrida", "CFabDV",
-                "QDV", "CFabEscala", "QEscala", "CFabIlum", "QIlum",
-                "CodFabJunta", "QJunta", "CFabVidrio", "QVidrio", "CFabFlot",
-                "QFlot", "CFabMica", "QMica", "CFabFlags", "QFlags",
-                "CodFabJuntaBrida", "QJuntaBrida", "CFabNipTub", "QNipTub",
-                "CFabFrost","QFrost"], [1, 2, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31, 33, 35]),
+    "Nivel": (["Tag", "PTTAG (Dim.)", "QEq"], [1]),
     "Otros": (["Tag", "PTTAG (Dim.)", "Descripción", "QEq"], [1, 2])
+}
+
+QUERIES = {
+    "Caudal": """
+        SELECT tag, order_type_tag, code_fab_plate, quant_plate
+        FROM tags_data.tags_flow
+        WHERE id_tag_flow = ANY(%s)
+    """,
+
+    "Temperatura": """
+        SELECT tag, order_type_tag, code_fab_tw, quant_tw, code_fab_sensor, quant_sensor
+        FROM tags_data.tags_temp
+        WHERE id_tag_temp = ANY(%s)
+    """,
+
+    "Nivel": """
+        SELECT tag, order_type_tag, '1'
+        FROM tags_data.tags_level
+        WHERE id_tag_level = ANY(%s)
+    """,
+
+    "Otros": """
+        SELECT tag, num_order || '-' || tag, 'FAB-' || description, '1'
+        FROM tags_data.tags_others
+        WHERE id_tag_others = ANY(%s)
+    """
 }
 
 class AlignDelegate(QtWidgets.QStyledItemDelegate):
@@ -173,85 +193,19 @@ class Ui_CreateFabOrder_Window(object):
         self.retranslateUi(ElementsFabOrder_Window)
         QtCore.QMetaObject.connectSlotsByName(ElementsFabOrder_Window)
 
-        for row in range(self.proxy.rowCount()):
-            first_column_value = self.proxy.data(self.proxy.index(row, 0))
-            self.id_list.append(first_column_value)
+        self.id_list = [
+            self.proxy.data(self.proxy.index(row, 0))
+            for row in range(self.proxy.rowCount())
+        ]
 
-        for element in self.id_list:
-            for row in range(self.model.rowCount()):
-                if self.model.data(self.model.index(row, 0)) == element:
-                    target_row = row
-                    break
-            if target_row is not None:
-                if self.variable == "Caudal":
-                    tag = self.model.data(self.model.index(target_row, 1))
-                    ped_type_tag = self.model.data(self.model.index(target_row, 162))
-                    codefab_plate = self.model.data(self.model.index(target_row, 184))
-                    qty_plate = self.model.data(self.model.index(target_row, 196))
-                    data_list.append([tag, ped_type_tag, codefab_plate, qty_plate])
+        query = QUERIES.get(self.variable)
 
-                elif self.variable == "Temperatura":
-                    tag = self.model.data(self.model.index(target_row, 1))
-                    ped_type_tag = self.model.data(self.model.index(target_row, 143))
-                    codefab_sensor = self.model.data(self.model.index(target_row, 162))
-                    qty_sensor = self.model.data(self.model.index(target_row, 174))
-                    codefab_tw = self.model.data(self.model.index(target_row, 169))
-                    qty_tw = self.model.data(self.model.index(target_row, 181))
-
-                    data_list.append([tag, ped_type_tag, codefab_tw, qty_tw, codefab_sensor, qty_sensor])
-
-                elif self.variable == "Nivel":
-                    tag = self.model.data(self.model.index(target_row, 1))
-                    ped_type_tag = self.model.data(self.model.index(target_row, 124))
-                    code_fab_equipment = self.model.data(self.model.index(target_row, 71))
-                    codefab_body = self.model.data(self.model.index(target_row, 74))
-                    qty_body = self.model.data(self.model.index(target_row, 75))
-                    codefab_cover = self.model.data(self.model.index(target_row, 77))
-                    qty_cover = self.model.data(self.model.index(target_row, 78))
-                    codefab_stud = self.model.data(self.model.index(target_row, 80))
-                    qty_stud = self.model.data(self.model.index(target_row, 81))
-                    codefab_niphex = self.model.data(self.model.index(target_row, 83))
-                    qty_niphex= self.model.data(self.model.index(target_row, 84))
-                    codefab_valve = self.model.data(self.model.index(target_row, 86))
-                    qty_valve = self.model.data(self.model.index(target_row, 87))
-                    codefab_flange = self.model.data(self.model.index(target_row, 89))
-                    qty_flange = self.model.data(self.model.index(target_row, 90))
-                    codefab_dv = self.model.data(self.model.index(target_row, 92))
-                    qty_dv = self.model.data(self.model.index(target_row, 93))
-                    codefab_scale = self.model.data(self.model.index(target_row, 95))
-                    qty_scale = self.model.data(self.model.index(target_row, 96))
-                    codefab_illum = self.model.data(self.model.index(target_row, 98))
-                    qty_illum = self.model.data(self.model.index(target_row, 99))
-                    codefab_gasketglass = self.model.data(self.model.index(target_row, 101))
-                    qty_gasketglass = self.model.data(self.model.index(target_row, 102))
-                    codefab_glass = self.model.data(self.model.index(target_row, 104))
-                    qty_glass = self.model.data(self.model.index(target_row, 105))
-                    codefab_float = self.model.data(self.model.index(target_row, 107))
-                    qty_float = self.model.data(self.model.index(target_row, 108))
-                    codefab_mica = self.model.data(self.model.index(target_row, 110))
-                    qty_mica = self.model.data(self.model.index(target_row, 111))
-                    codefab_flags = self.model.data(self.model.index(target_row, 113))
-                    qty_flags = self.model.data(self.model.index(target_row, 114))
-                    codefab_gasketflange = self.model.data(self.model.index(target_row, 116))
-                    qty_gasketflange = self.model.data(self.model.index(target_row, 117))
-                    codefab_niptub = self.model.data(self.model.index(target_row, 119))
-                    qty_niptub = self.model.data(self.model.index(target_row, 120))
-                    codefab_antifrost = self.model.data(self.model.index(target_row, 122))
-                    qty_antifrost = self.model.data(self.model.index(target_row, 123))
-                    data_list.append([tag, ped_type_tag, code_fab_equipment, codefab_body, qty_body, codefab_cover,
-                                        qty_cover, codefab_stud, qty_stud, codefab_niphex, qty_niphex,
-                                        codefab_valve, qty_valve, codefab_flange, qty_flange, codefab_dv,
-                                        qty_dv, codefab_scale, qty_scale, codefab_illum, qty_illum,
-                                        codefab_gasketglass, qty_gasketglass, codefab_glass, qty_glass, codefab_float,
-                                        qty_float, codefab_mica, qty_mica, codefab_flags, qty_flags,
-                                        codefab_gasketflange, qty_gasketflange, codefab_niptub, qty_niptub, codefab_antifrost, qty_antifrost])
-
-                elif self.variable == "Otros":
-                    tag = self.model.data(self.model.index(target_row, 1))
-                    ped_type_tag = self.model.data(self.model.index(target_row, 4)) + "-" + self.model.data(self.model.index(target_row, 1))
-                    codefab_equipment = "FAB-" + self.model.data(self.model.index(target_row, 8))
-                    qty_equipment = "1"
-                    data_list.append([tag, ped_type_tag, codefab_equipment, qty_equipment])
+        if query and self.id_list:
+            with Database_Connection(config_database()) as conn:
+                with conn.cursor() as cur:
+                    cur.execute(query, (self.id_list,))
+                    results = cur.fetchall()
+            data_list.extend(results)
 
         self.tableElements.setRowCount(len(data_list) + 1)
         tablerow=1

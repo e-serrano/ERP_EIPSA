@@ -22,6 +22,31 @@ import os
 from pypdf import PdfWriter, PdfReader
 from copy import deepcopy
 
+QUERIES = {
+    "Caudal": """
+        SELECT id_tag_flow, order_type_tag, flange_material, element_material, dim_drawing, dim_drawing_rev, of_drawing, code_fab_equipment, translate_equipment, code_fab_plate, trad_plate
+        FROM tags_data.tags_flow
+        WHERE id_tag_flow = ANY(%s)
+    """,
+
+    "Temperatura": """
+        SELECT id_tag_temp, order_type_tag, material_tw, sheath_stem_material, dim_drawing, dim_drawing_rev, of_sensor_drawing, of_drawing, code_fab_equipment, translate_equipment, code_fab_sensor, trad_sensor, code_fab_tw, trad_tw, 
+        FROM tags_data.tags_temp
+        WHERE id_tag_temp = ANY(%s)
+    """,
+
+    "Nivel": """
+        SELECT id_tag_level, order_type_tag, body_material, dim_drawing, dim_drawing_rev, code_fab_equipment, translate_equipment
+        FROM tags_data.tags_level
+        WHERE id_tag_level = ANY(%s)
+    """,
+
+    "Otros": """
+        SELECT id_tag_others, num_order || '-' || tag, dim_drawing, dim_drawing_rev, of_drawing, code_fab_equipment, translate_equipment
+        FROM tags_data.tags_others
+        WHERE id_tag_others = ANY(%s)
+    """
+}
 
 class AlignDelegate(QtWidgets.QStyledItemDelegate):
     """
@@ -293,175 +318,108 @@ class Ui_OTFabOrder_Window(object):
                 results_sensor = cur.fetchall()
                 df_materials_sensor = pd.DataFrame(results_sensor, columns=["material", "code"])
 
-        for element in self.id_list:
-            for row in range(self.model.rowCount()):
-                if self.model.data(self.model.index(row, 0)) == element:
-                    target_row = row
-                    break
+        materials_flange = dict(zip(df_materials_flange["material"], df_materials_flange["code"]))
+        materials_plate = dict(zip(df_materials_plate["material"], df_materials_plate["code"]))
+        materials_tw = dict(zip(df_materials_tw["material"], df_materials_tw["code"]))
+        materials_sensor = dict(zip(df_materials_sensor["material"], df_materials_sensor["code"]))
 
-            if target_row is not None:
-                ped_type_tag = self.model.data(self.model.index(target_row, 4)) + '-' + self.model.data(self.model.index(target_row, 8)) + '-' + self.model.data(self.model.index(target_row, 1))
+        query = QUERIES.get(self.variable)
+        if query and self.id_list:
+            with Database_Connection(config_database()) as conn:
+                with conn.cursor() as cur:
+                    cur.execute(query, (self.id_list,))
+                    results = cur.fetchall()
+
+            data_dict = {row[0]: row[1:] for row in results}
+
+            for element in self.id_list:
+                row_data = data_dict.get(element)
+
+                if row_data is None:
+                    continue
+
                 if self.variable == 'Caudal':
-                    dim_dwg = self.model.data(self.model.index(target_row, 101)) + '-REV.' + self.model.data(self.model.index(target_row, 102))
-                    num_of_plate = self.model.data(self.model.index(target_row, 104)) 
-                    codefab_eq = self.model.data(self.model.index(target_row, 164))
-                    trad_eq = self.model.data(self.model.index(target_row, 165))
-                    codefab_orifice_flange = self.model.data(self.model.index(target_row, 178))
-                    trad_orifice_flange = self.model.data(self.model.index(target_row, 202))
-                    codefab_line_flange = self.model.data(self.model.index(target_row, 179))
-                    trad_line_flange = self.model.data(self.model.index(target_row, 203))
-                    codefab_gasket = self.model.data(self.model.index(target_row, 180))
-                    trad_gasket = self.model.data(self.model.index(target_row, 204))
-                    codefab_bolts = self.model.data(self.model.index(target_row, 181))
-                    trad_bolts = self.model.data(self.model.index(target_row, 205))
-                    codefab_plugs = self.model.data(self.model.index(target_row, 182))
-                    trad_plugs = self.model.data(self.model.index(target_row, 206))
-                    codefab_extractor = self.model.data(self.model.index(target_row, 183))
-                    trad_extractor = self.model.data(self.model.index(target_row, 207))
-                    codefab_plate = self.model.data(self.model.index(target_row, 184))
-                    trad_plate = self.model.data(self.model.index(target_row, 208))
-                    codefab_nipple = self.model.data(self.model.index(target_row, 185))
-                    trad_nipple = self.model.data(self.model.index(target_row, 209))
-                    codefab_handle = self.model.data(self.model.index(target_row, 186))
-                    trad_handle = self.model.data(self.model.index(target_row, 210))
-                    codefab_chring = self.model.data(self.model.index(target_row, 187))
-                    trad_chring = self.model.data(self.model.index(target_row, 211))
-                    codefab_tube = self.model.data(self.model.index(target_row, 188))
-                    trad_tube = self.model.data(self.model.index(target_row, 212))
-                    codefab_piece2 = self.model.data(self.model.index(target_row, 189))
-                    trad_piece2 = self.model.data(self.model.index(target_row, 213))
+                    (
+                    ped_type_tag,
+                    flange_material,
+                    plate_material,
+                    dim_dwg,
+                    rev_dwg,
+                    num_of_plate,
+                    codefab_eq,
+                    trad_eq,
+                    codefab_plate,
+                    trad_plate,
+                        ) = row_data
 
-                    flange_material = self.model.data(self.model.index(target_row, 13))
-                    flange_material_code = df_materials_flange.loc[df_materials_flange["material"] == flange_material, "code"].iloc[0] if not df_materials_flange.loc[df_materials_flange["material"] == flange_material, "code"].empty else None
+                    dim_dwg = f"{dim_dwg}-REV.{rev_dwg}"
+                    flange_material_code = materials_flange.get(flange_material)
+                    plate_material_code = materials_plate.get(plate_material)
 
-                    plate_material = self.model.data(self.model.index(target_row, 19))
-                    plate_material_code = df_materials_plate.loc[df_materials_plate["material"] == plate_material, "code"].iloc[0] if not df_materials_plate.loc[df_materials_plate["material"] == plate_material, "code"].empty else None
-
-                    list_dim = [dim_dwg]
-                    list_of = [num_of_plate]
-                    list_materials = [flange_material_code, plate_material_code]
-                    list_trad = [codefab_eq, trad_eq, codefab_orifice_flange, trad_orifice_flange, codefab_line_flange,
-                                        trad_line_flange, codefab_gasket, trad_gasket, codefab_bolts, trad_bolts,
-                                        codefab_plugs, trad_plugs, codefab_extractor, trad_extractor, codefab_plate,
-                                        trad_plate, codefab_nipple, trad_nipple, codefab_handle, trad_handle,
-                                        codefab_chring, trad_chring, codefab_tube, trad_tube, codefab_piece2, trad_piece2]
+                    data_dim.append([ped_type_tag, dim_dwg])
+                    data_of.append([ped_type_tag, num_of_plate])
+                    data_trad.append([ped_type_tag, codefab_eq, trad_eq, codefab_plate, trad_plate])
+                    data_materials.append([ped_type_tag, flange_material_code, plate_material_code])
 
                 elif self.variable == 'Temperatura':
-                    dim_dwg = self.model.data(self.model.index(target_row, 73)) + '-REV.' + self.model.data(self.model.index(target_row, 74))
-                    num_of_sensor = self.model.data(self.model.index(target_row, 76))
-                    num_of = self.model.data(self.model.index(target_row, 79))
-                    codefab_eq = self.model.data(self.model.index(target_row, 145))
-                    trad_eq = self.model.data(self.model.index(target_row,146))
-                    codefab_bar = self.model.data(self.model.index(target_row, 159))
-                    trad_bar = self.model.data(self.model.index(target_row, 183))
-                    codefab_tube = self.model.data(self.model.index(target_row, 160))
-                    trad_tube = self.model.data(self.model.index(target_row, 184))
-                    codefab_flange = self.model.data(self.model.index(target_row, 161))
-                    trad_flange = self.model.data(self.model.index(target_row, 185))
-                    codefab_sensor = self.model.data(self.model.index(target_row, 162))
-                    trad_sensor = self.model.data(self.model.index(target_row, 186))
-                    codefab_head = self.model.data(self.model.index(target_row, 163))
-                    trad_head = self.model.data(self.model.index(target_row, 187))
-                    codefab_btb = self.model.data(self.model.index(target_row, 164))
-                    trad_btb = self.model.data(self.model.index(target_row, 188))
-                    codefab_nipple = self.model.data(self.model.index(target_row, 165))
-                    trad_nipple = self.model.data(self.model.index(target_row, 189))
-                    codefab_spring = self.model.data(self.model.index(target_row, 166))
-                    trad_spring = self.model.data(self.model.index(target_row, 190))
-                    codefab_puntal = self.model.data(self.model.index(target_row, 167))
-                    trad_puntal = self.model.data(self.model.index(target_row, 191))
-                    codefab_plug = self.model.data(self.model.index(target_row, 168))
-                    trad_plug = self.model.data(self.model.index(target_row, 192))
-                    codefab_tw = self.model.data(self.model.index(target_row, 169))
-                    trad_tw = self.model.data(self.model.index(target_row, 193))
-                    codefab_cable = self.model.data(self.model.index(target_row, 170))
-                    trad_cable = self.model.data(self.model.index(target_row, 194))
+                    (
+                    ped_type_tag,
+                    tw_material,
+                    sensor_material,
+                    dim_dwg,
+                    rev_dwg,
+                    num_of_sensor,
+                    num_of,
+                    codefab_eq,
+                    trad_eq,
+                    codefab_sensor,
+                    trad_sensor,
+                    codefab_tw,
+                    trad_tw
+                        ) = row_data
 
-                    tw_material = self.model.data(self.model.index(target_row, 14))
-                    tw_material_code = df_materials_tw.loc[df_materials_tw["material"] == tw_material, "code"].iloc[0] if not df_materials_tw.loc[df_materials_tw["material"] == tw_material, "code"].empty else None
+                    dim_dwg = f"{dim_dwg}-REV.{rev_dwg}"
+                    tw_material_code = materials_tw.get(tw_material)
+                    sensor_material_code = materials_sensor.get(sensor_material)
 
-                    sensor_material = self.model.data(self.model.index(target_row, 24))
-                    sensor_material_code = df_materials_sensor.loc[df_materials_sensor["material"] == sensor_material, "code"].iloc[0] if not df_materials_sensor.loc[df_materials_sensor["material"] == sensor_material, "code"].empty else None
-
-                    list_dim = [dim_dwg]
-                    list_of = [num_of, num_of_sensor]
-                    list_materials = [tw_material_code, sensor_material_code]
-                    list_trad = [codefab_eq, trad_eq, codefab_bar, trad_bar, codefab_tube,
-                                        trad_tube, codefab_flange, trad_flange, codefab_sensor, trad_sensor,
-                                        codefab_head, trad_head, codefab_btb, trad_btb, codefab_nipple,
-                                        trad_nipple, codefab_spring, trad_spring, codefab_puntal, trad_puntal,
-                                        codefab_plug, trad_plug, codefab_tw, trad_tw, codefab_cable, trad_cable]
+                    data_dim.append([ped_type_tag, dim_dwg])
+                    data_of.append([ped_type_tag, num_of, num_of_sensor])
+                    data_trad.append([ped_type_tag, codefab_eq, trad_eq, codefab_sensor, trad_sensor, codefab_tw, trad_tw])
+                    data_materials.append([ped_type_tag, tw_material_code, sensor_material_code])
 
                 elif self.variable == 'Nivel':
-                    dim_dwg = self.model.data(self.model.index(target_row, 55))
-                    num_of = self.model.data(self.model.index(target_row, 56))
-                    codefab_eq = self.model.data(self.model.index(target_row, 71))
-                    trad_eq = self.model.data(self.model.index(target_row, 72))
-                    codefab_body = self.model.data(self.model.index(target_row, 74))
-                    trad_body = self.model.data(self.model.index(target_row, 125))
-                    codefab_cover = self.model.data(self.model.index(target_row, 77))
-                    trad_cover = self.model.data(self.model.index(target_row, 126))
-                    codefab_stud = self.model.data(self.model.index(target_row, 80))
-                    trad_stud = self.model.data(self.model.index(target_row, 127))
-                    codefab_niphex = self.model.data(self.model.index(target_row, 83))
-                    trad_niphex= self.model.data(self.model.index(target_row, 128))
-                    codefab_valve = self.model.data(self.model.index(target_row, 86))
-                    trad_valve = self.model.data(self.model.index(target_row, 129))
-                    codefab_flange = self.model.data(self.model.index(target_row, 89))
-                    trad_flange = self.model.data(self.model.index(target_row, 130))
-                    codefab_dv = self.model.data(self.model.index(target_row, 92))
-                    trad_dv = self.model.data(self.model.index(target_row, 131))
-                    codefab_scale = self.model.data(self.model.index(target_row, 95))
-                    trad_scale = self.model.data(self.model.index(target_row, 132))
-                    codefab_illum = self.model.data(self.model.index(target_row, 98))
-                    trad_illum = self.model.data(self.model.index(target_row, 133))
-                    codefab_gasketglass = self.model.data(self.model.index(target_row, 101))
-                    trad_gasketglass = self.model.data(self.model.index(target_row, 134))
-                    codefab_glass = self.model.data(self.model.index(target_row, 104))
-                    trad_glass = self.model.data(self.model.index(target_row, 135))
-                    codefab_float = self.model.data(self.model.index(target_row, 107))
-                    trad_float = self.model.data(self.model.index(target_row, 136))
-                    codefab_mica = self.model.data(self.model.index(target_row, 110))
-                    trad_mica = self.model.data(self.model.index(target_row, 137))
-                    codefab_flags = self.model.data(self.model.index(target_row, 112))
-                    trad_flags = self.model.data(self.model.index(target_row, 138))
-                    codefab_gasketflange = self.model.data(self.model.index(target_row, 116))
-                    trad_gasketflange = self.model.data(self.model.index(target_row, 139))
-                    codefab_niptub = self.model.data(self.model.index(target_row, 119))
-                    trad_niptub = self.model.data(self.model.index(target_row, 140))
-                    codefab_antifrost = self.model.data(self.model.index(target_row, 122))
-                    trad_antifrost = self.model.data(self.model.index(target_row, 141))
-                    body_material = self.model.data(self.model.index(target_row, 10))
-                    list_dim = [dim_dwg]
-                    list_of = [num_of]
-                    list_materials = [body_material]
-                    list_trad = [codefab_eq, trad_eq, codefab_body, trad_body, codefab_cover,
-                                        trad_cover, codefab_stud, trad_stud, codefab_niphex, trad_niphex,
-                                        codefab_valve, trad_valve, codefab_flange, trad_flange, codefab_dv,
-                                        trad_dv, codefab_scale, trad_scale, codefab_illum, trad_illum,
-                                        codefab_gasketglass, trad_gasketglass, codefab_glass, trad_glass, codefab_float,
-                                        trad_float, codefab_mica, trad_mica, codefab_flags, trad_flags,
-                                        codefab_gasketflange, trad_gasketflange, codefab_niptub, trad_niptub, codefab_antifrost, trad_antifrost]
+                    (
+                    ped_type_tag,
+                    body_material,
+                    dim_dwg,
+                    rev_dwg,
+                    codefab_eq,
+                    trad_eq,
+                        ) = row_data
+
+                    dim_dwg = f"{dim_dwg}-REV.{rev_dwg}"
+
+                    data_dim.append([ped_type_tag, dim_dwg])
+                    data_of.append([])
+                    data_trad.append([ped_type_tag, codefab_eq, trad_eq])
+                    data_materials.append([body_material])
 
                 elif self.variable == 'Otros':
-                    ped_type_tag = self.model.data(self.model.index(target_row, 4)) + '-' + self.model.data(self.model.index(target_row, 1))
-                    dim_dwg = self.model.data(self.model.index(target_row, 15))
-                    num_of = self.model.data(self.model.index(target_row, 16))
-                    codefab_eq = "FAB-" + self.model.data(self.model.index(target_row, 8))
-                    trad_eq = self.model.data(self.model.index(target_row, 8))
-                    list_dim = [dim_dwg]
-                    list_of = [num_of]
-                    list_trad = [codefab_eq, trad_eq]
-                    list_materials = []
+                    (
+                    ped_type_tag,
+                    dim_dwg,
+                    rev_dwg,
+                    num_of,
+                    codefab_eq,
+                    trad_eq,
+                        ) = row_data
 
-                list_dim.insert(0, ped_type_tag)
-                data_dim.append(list_dim)
-                list_of.insert(0, ped_type_tag)
-                data_of.append(list_of)
-                list_trad.insert(0, ped_type_tag)
-                data_trad.append(list_trad)
-                list_materials.insert(0, ped_type_tag)
-                data_materials.append(list_materials)
+                    dim_dwg = f"{dim_dwg}-REV.{rev_dwg}"
+
+                    data_dim.append([dim_dwg])
+                    data_of.append([num_of])
+                    data_trad.append([ped_type_tag, codefab_eq, trad_eq])
+                    data_materials.append([])
 
     # Setting trad data in the table
         df_trad = pd.DataFrame(data_trad)
@@ -582,9 +540,9 @@ class Ui_OTFabOrder_Window(object):
                 it.setFlags(it.flags() & ~QtCore.Qt.ItemFlag.ItemIsEditable)
                 self.tableOT.setItem(i, 4, it)
 
-                it = QtWidgets.QTableWidgetItem(date.today().strftime("%d/%m/%Y"))
-                it.setFlags(it.flags() & ~QtCore.Qt.ItemFlag.ItemIsEditable)
-                self.tableOT.setItem(i, 5, it)
+            it = QtWidgets.QTableWidgetItem(date.today().strftime("%d/%m/%Y"))
+            it.setFlags(it.flags() & ~QtCore.Qt.ItemFlag.ItemIsEditable)
+            self.tableOT.setItem(i, 5, it)
 
         self.tableOT.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
         self.tableOT.horizontalHeader().setSectionResizeMode(8, QtWidgets.QHeaderView.ResizeMode.Stretch)
