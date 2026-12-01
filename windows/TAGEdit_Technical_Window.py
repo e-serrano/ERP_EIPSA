@@ -1508,7 +1508,7 @@ class Ui_EditTags_Technical_Window(QtWidgets.QMainWindow):
         self.model.dataChanged.disconnect(self.saveChanges)
         self.numorder = self.Numorder_EditTags.text()
 
-        if self.numorder=="":
+        if self.numorder == "":
             MessageHelper.show_message("Rellena alguno de los campos", "warning")
             self.model.dataChanged.connect(self.saveChanges)
             return
@@ -1551,14 +1551,11 @@ class Ui_EditTags_Technical_Window(QtWidgets.QMainWindow):
             self.model.column_range = list(range(self.initial_column,self.initial_column + 4)) + list(range(self.initial_column2,columns_number))
 
     # Hidding columns depending on variable
-        if self.username == 'e.carrillo':
+        if self.username == 'e.carrillo' and MessageHelper.ask_yes_no("¿Usar configuración por defecto?\n", "ERP EIPSA"):
             for column in range(columns_number):
                 self.tableEditTags.hideColumn(column)
 
-            if MessageHelper.ask_yes_no("¿Usar última configuración?\n", "ERP EIPSA"):
-                config = "last_config"
-            else:
-                config = "default_config"
+            config = "default_config"
 
             with open(str(get_path("01 FUNCIONES", "config", self.username.replace(".", "-") + "_config.json")), encoding="utf-8") as f:
                 self.user_config = json.load(f)
@@ -1667,7 +1664,7 @@ class Ui_EditTags_Technical_Window(QtWidgets.QMainWindow):
         self.tableEditTags.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.ResizeMode.Interactive)
         self.tableEditTags.horizontalHeader().setSectionResizeMode(0,QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
         self.tableEditTags.horizontalHeader().setSectionResizeMode(columns_number-2,QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
-        self.tableEditTags.horizontalHeader().setStyleSheet("::section{font: 800 10pt; background-color: #33bdef; border: 1px solid black;}")
+        self.tableEditTags.horizontalHeader().setStyleSheet("::section{font: 800 10pt; background-color: #33bdef; border: 1px solid;}")
         self.tableEditTags.setStyleSheet("gridline-color: #CCCCCC")
         self.tableEditTags.setObjectName("tableEditTags")
         self.gridLayout_2.addWidget(self.tableEditTags, 3, 0, 1, 1)
