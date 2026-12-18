@@ -10,13 +10,18 @@ import pandas as pd
 from config.config_keys import ORDERS_PATH
 from psycopg2 import sql
 from psycopg2.extras import execute_batch
-from pypdf import PdfReader, PdfWriter
+from pypdf import PdfReader, PdfWriter, Transformation
 from windows.overlay_pdf import (dwg_dim_flange_plate, dwg_dim_plate, dwg_dim_ro, dwg_dim_ms_ro, dwg_dim_mrun, dwg_dim_venturi, dwg_dim_nozzle,
                                 dwg_dim_thermowell,
                                 dwg_dim_glass_level,
                                 dwg_dim_flange_plate_riyas, dwg_dim_mrun_riyas)
 from utils.Helpers import FLOW_COLUMNS, TEMP_COLUMNS, LEVEL_COLUMNS, OTHERS_COLUMNS
-
+from pypdf.generic import (
+    DictionaryObject,
+    NameObject,
+    FloatObject,
+    DecodedStreamObject
+)
 
 def generate_dim_drawings(numorder, client, final_client, project, list_drawings):
     query_tags_data = sql.SQL("""
@@ -80,6 +85,8 @@ def generate_dim_drawings(numorder, client, final_client, project, list_drawings
 
     if not os.path.exists(output_path_Dim):
         os.makedirs(output_path_Dim)
+
+    watermark_path = get_path("4 PLANOS AUTOMATICOS", "DIMENSIONALES", "Watermark.pdf")
 
 # Fetch tags and existing drawings
     try:
@@ -328,8 +335,43 @@ def generate_dim_drawings(numorder, client, final_client, project, list_drawings
                                         row["dim_drawing"], total)
 
                     page_overlay = PdfReader(pdf_buffer).pages[0]
-
                     base_page.merge_page(page2=page_overlay)
+
+                    page_overlay_2 = PdfReader(watermark_path).pages[0]
+                    base_width = float(base_page.mediabox.width)
+                    base_height = float(base_page.mediabox.height)
+
+                    overlay_width = float(page_overlay_2.mediabox.width)
+                    overlay_height = float(page_overlay_2.mediabox.height)
+
+                    scale = min(base_width / overlay_width, base_height / overlay_height)
+
+                    x = (base_width - overlay_width * scale) / 2
+                    y = (base_height - overlay_height * scale) / 2
+
+                    page_overlay_2.add_transformation(Transformation().scale(scale).translate(x, y))
+
+                    # Apply transparency
+                    resources = page_overlay_2["/Resources"].get_object()
+
+                    ext_gstate = DictionaryObject()
+                    ext_gstate[NameObject("/Type")] = NameObject("/ExtGState")
+                    ext_gstate[NameObject("/ca")] = FloatObject(0.075)
+                    ext_gstate[NameObject("/CA")] = FloatObject(0.075)
+
+                    resources[NameObject("/ExtGState")] = DictionaryObject({
+                        NameObject("/GS1"): ext_gstate
+                    })
+
+                    # Apply graphic state to content
+                    original_content = page_overlay_2.get_contents().get_data()
+
+                    new_content = DecodedStreamObject()
+                    new_content.set_data(b"q\n/GS1 gs\n" + original_content + b"\nQ")
+
+                    page_overlay_2.replace_contents(new_content)
+
+                    base_page.merge_page(page2=page_overlay_2)
                     writer.add_page(base_page)
 
                     writer.write(str(output_path_Dim / f'{row["dim_drawing"]}-REV.{row["dim_drawing_rev"]}.pdf'))
@@ -360,8 +402,12 @@ def generate_dim_drawings(numorder, client, final_client, project, list_drawings
                 for _, row in df_temp.iterrows():
                     writer = PdfWriter()
 
-                    if row["item_type"] in ["TW", "TW+TE", "TW+TE+TIT"]:
-                        framework_path = get_path("4 PLANOS AUTOMATICOS", "CAJETINES", framework_folder, f"{row['item_type']}.pdf")
+                    if row["item_type"] in ["TW", "TW+TE", "TW+TE+TIT", "BIM"]:
+                        if row["item_type"] == 'TW' and row["plug"] =='N/A':
+                            framework_path = get_path("4 PLANOS AUTOMATICOS", "CAJETINES", framework_folder, f"{row['item_type']} sin tapón.pdf")
+                        else:
+                            framework_path = get_path("4 PLANOS AUTOMATICOS", "CAJETINES", framework_folder, f"{row['item_type']}.pdf")
+
                         reader = PdfReader(framework_path)
                         base_page = reader.pages[0]
 
@@ -384,7 +430,7 @@ def generate_dim_drawings(numorder, client, final_client, project, list_drawings
 
                         pdf_buffer = dwg_dim_thermowell(numorder, row["item_type"], row["tag"],
                                     row["ins_length"], row["std_length"], row["sensor_element"], row["wire_size"], row["sheath_stem_diam"], row["sheath_stem_material"], row["nace"],
-                                    row["root_diam"], row["tip_diam"], row["bore_diam"], row["tip_thk"], row["radius_dim"],
+                                    row["root_diam"], row["tip_diam"], row["bore_diam"], row["tip_thk"], row["radius_dim"], row["temp_sup"], row["temp_inf"],
                                     client, final_client, project, row["num_po"],
                                     row["insulation"], row["elec_conn_case_diam"], row["head_case_material"], row["head_certification"], row["nipple_ext_material"], row["plug"],
                                     row["tw_type"], row["size"], row["rating"], row["facing"], row["material_tw"],
