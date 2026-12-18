@@ -396,7 +396,7 @@ def generate_of_drawings(numorder, list_drawings):
                                 continue
 
                             reader = PdfReader(of_drawing_path)
-                            base_page = reader.pages[0]
+                            base_page_template = reader.pages[0]
 
                             pdf_buffer = dwg_of_thermowell(row["tw_type"], numorder, count_of_drawings, row["connection"], row["material_tw"],
                                         row["base_tw_diam"], row["std_length"], row["ins_length"],
@@ -404,12 +404,18 @@ def generate_of_drawings(numorder, list_drawings):
                                         row["conical_length"], row["straight_length"], row["puntal"],
                                         row["of_drawing"], zip(row["tag"], row["of_drawing_rev"]))
 
-                            page_overlay = PdfReader(pdf_buffer).pages[0]
+                            pdf_overlay = PdfReader(pdf_buffer)
                             
-                            base_page.merge_page(page2=page_overlay)
-                            writer.add_page(base_page)
+                            for overlay_page in pdf_overlay.pages:
+                                base_page = PageObject.create_blank_page(
+                                    width=base_page_template.mediabox.width,
+                                    height=base_page_template.mediabox.height
+                                )
+                                base_page.merge_page(base_page_template)
+                                base_page.merge_page(overlay_page)
+                                writer.add_page(base_page)
 
-                            writer.write(str(output_path_OF / f"{row["of_drawing"][:5]}.pdf"))
+                            writer.write(str(output_path_OF / f"{row["of_drawing"][:5]}-REV.{row["of_drawing_rev"][0]}.pdf"))
 
                     elif item_type in ['TW', 'TW+BIM']:
                         df_final = df_temp[df_temp['item_type'] == item_type].copy()
