@@ -516,7 +516,7 @@ def create_df_thermowells(dataframe):
     df_tw = df_tw.fillna('')
 
     df_tw['connection'] = df_tw.apply(
-    lambda row: row['size'] + " " + row['rating'] + "# " + row['facing'],
+    lambda row: row['size'] + " " + row['rating'] + ("# " if str(row['rating'][-1]) == '0' else " ") + (row['facing'] if str(row['facing']) != 'N/A' else ""),
     axis=1)
 
     df_tw = df_tw.sort_values(by="tag")
