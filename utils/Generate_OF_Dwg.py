@@ -281,7 +281,7 @@ def generate_of_drawings(numorder, list_drawings):
                                 base_page.merge_page(overlay_page)
                                 writer.add_page(base_page)
 
-                            writer.write(str(output_path_OF / f"{row["of_drawing"][:5]}.pdf"))
+                            writer.write(str(output_path_OF / f"{row["of_drawing"][:5]}-REV.{row["of_drawing_rev"][0]}.pdf"))
 
                     elif item_type == "MULTISTAGE RO":
                         df_final = df_flow[df_flow['item_type'] == item_type].copy()
@@ -314,7 +314,7 @@ def generate_of_drawings(numorder, list_drawings):
                                 base_page.merge_page(overlay_page)
                                 writer.add_page(base_page)
 
-                            writer.write(str(output_path_OF / f"{row["of_drawing"][:5]}.pdf"))
+                            writer.write(str(output_path_OF / f"{row["of_drawing"][:5]}-REV.{row["of_drawing_rev"][0]}.pdf"))
 
             elif table == 'tags_data.tags_temp':
                 try:
@@ -372,10 +372,9 @@ def generate_of_drawings(numorder, list_drawings):
                                 base_page.merge_page(overlay_page)
                                 writer.add_page(base_page)
 
-                            writer.write(str(output_path_OF / f"{row["of_sensor_drawing"][:5]}.pdf"))
+                            writer.write(str(output_path_OF / f"{row["of_sensor_drawing"][:5]}-REV.{row["of_drawing_rev"][0]}.pdf"))
 
                         grouped_tw = create_df_thermowells(df_final)
-
                         for _, row in grouped_tw.iterrows():
                             writer = PdfWriter()
 
@@ -430,7 +429,7 @@ def generate_of_drawings(numorder, list_drawings):
                             base_page.merge_page(page2=page_overlay)
                             writer.add_page(base_page)
 
-                            writer.write(str(output_path_OF / f"{row["of_drawing"][:5]}.pdf"))
+                            writer.write(str(output_path_OF / f"{row["of_drawing"][:5]}-REV.{row["of_drawing_rev"][0]}.pdf"))
 
         MessageHelper.show_message("Planos Generados", "info")
 
