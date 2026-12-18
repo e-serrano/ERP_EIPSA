@@ -16,7 +16,8 @@ from psycopg2.extras import execute_batch
 
 def generate_of_drawings(numorder, list_drawings):
     query_select_drawings_flow = ("""
-                SELECT id_tag_flow, item_type, line_size, rating, facing, element_material, plate_type, of_drawing, rtj_thickness, plate_thk, 'tags_data.tags_flow' as table, 'id_tag_flow' as id_column, tag
+                SELECT id_tag_flow, item_type, line_size, rating, facing, element_material, plate_type, of_drawing, rtj_thickness, plate_thk, rtj_porta_material,
+                    'tags_data.tags_flow' as table, 'id_tag_flow' as id_column, tag
                 FROM tags_data.tags_flow
                 WHERE num_order ILIKE %s AND tag_state = 'PURCHASED' AND COALESCE(UPPER(position), '') NOT LIKE '%%ZZZ%%'
                 ORDER BY tag
@@ -44,14 +45,15 @@ def generate_of_drawings(numorder, list_drawings):
     GROUP_SENSOR_COLS = ["sensor_element", "sheath_stem_material", "insulation", "nipple_ext_material", "head_case_material"]
 
     GROUP_COLS_BY_TABLE = {
-        'tags_data.tags_flow':   ["item_type", "line_size", "rating", "facing", "element_material", "plate_type", "rtj_thickness", "plate_thk"],
+        'tags_data.tags_flow':   ["item_type", "line_size", "rating", "facing", "element_material", "plate_type", "rtj_thickness", "plate_thk", "rtj_porta_material"],
         'tags_data.tags_temp':   ["item_type", "tw_type", "size", "rating", "facing", "material_tw", "std_length", "ins_length", "root_diam", "tip_diam", "base_tw_diam", "geometry"],
         }
 
     TABLE_CONFIG = {
         "tags_data.tags_flow": {
         "query": query_select_drawings_flow,
-        "columns": ["id", "item_type", "line_size", "rating", "facing", "element_material", "plate_type", "of_drawing", "rtj_thickness", "plate_thk", "table", "id_column", "tag"],
+        "columns": ["id", "item_type", "line_size", "rating", "facing", "element_material", "plate_type", "of_drawing", "rtj_thickness", "plate_thk", "rtj_porta_material",
+                    "table", "id_column", "tag"],
         "id_column": "id_tag_flow"},
 
         "tags_data.tags_temp": {
@@ -122,6 +124,8 @@ def generate_of_drawings(numorder, list_drawings):
             mask_sensor = (
                 (df_final["table"] == "tags_data.tags_temp") &
                 (df_final["sensor_element"].notna() &(df_final["sensor_element"].astype(str).str.strip() != "N/A")) &
+                (~df_final["item_type"].astype(str).str.contains("BIM", case=False, na=False)) &
+                (~df_final["tw_type"].astype(str).str.contains("Ceramic TW", case=False, na=False)) &
                 (df_final["of_sensor_drawing"].isna() | (df_final["of_sensor_drawing"].astype(str).str.strip() == ""))
             )
             if mask_sensor.any():
@@ -135,6 +139,8 @@ def generate_of_drawings(numorder, list_drawings):
 
         mask_temp = (
             (df_final["table"] == "tags_data.tags_temp") & 
+            (~df_final["item_type"].astype(str).str.contains("BIM", case=False, na=False)) &
+            #(~df_final["tw_type"].astype(str).str.contains("Ceramic TW", case=False, na=False)) &
             (df_final["of_drawing"].isna() | (df_final["of_drawing"].astype(str).str.strip() == ""))
         )
         if mask_temp.any():
