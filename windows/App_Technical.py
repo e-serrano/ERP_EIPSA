@@ -1310,6 +1310,42 @@ class Ui_App_Technical(QtWidgets.QMainWindow):
             self.HeaderOT_scp.editingFinished.connect(self.save_otscp)
 
         elif username in ["j.paredes"]:
+            self.Button_ImportTimes = QtWidgets.QPushButton(parent=self.frame)
+            self.Button_ImportTimes.setMinimumSize(QtCore.QSize(50, 50))
+            self.Button_ImportTimes.setMaximumSize(QtCore.QSize(50, 50))
+            self.Button_ImportTimes.setCursor(QtGui.QCursor(QtCore.Qt.CursorShape.PointingHandCursor))
+            self.Button_ImportTimes.setStyleSheet("QPushButton{\n"
+    "    border: 1px solid transparent;\n"
+    "    border-color: rgb(3, 174, 236);\n"
+    "    border-radius: 10px;\n"
+    "}\n"
+    "\n"
+    "QPushButton:hover{\n"
+    "    border: 1px solid transparent;\n"
+    "    border-color: rgb(0, 0, 0);\n"
+    "    color: rgb(0,0,0);\n"
+    "    background-color: rgb(255, 255, 255);\n"
+    "    border-radius: 10px;\n"
+    "}\n"
+    "\n"
+    "QPushButton:pressed{\n"
+    "    border: 1px solid transparent;\n"
+    "    border-color: rgb(0, 0, 0);\n"
+    "    color: rgb(0,0,0);\n"
+    "    background-color: rgb(200, 200, 200);\n"
+    "    border-radius: 10px;\n"
+    "}")
+            self.Button_ImportTimes.setText("")
+            icon5 = QtGui.QIcon()
+            icon5.addPixmap(QtGui.QPixmap(str(get_path("Resources", "Iconos", "Import_Time.png"))), QtGui.QIcon.Mode.Normal, QtGui.QIcon.State.Off)
+            self.Button_ImportTimes.setIcon(icon5)
+            self.Button_ImportTimes.setIconSize(QtCore.QSize(40, 40))
+            self.Button_ImportTimes.setObjectName("Button_ImportTimes")
+            self.Button_ImportTimes.setToolTip("Importar Tiempos")
+            self.Header.addWidget(self.Button_ImportTimes)
+            self.Button_ImportTimes.clicked.connect(self.importtimes)
+            spacerItem10 = QtWidgets.QSpacerItem(20, 20, QtWidgets.QSizePolicy.Policy.Fixed, QtWidgets.QSizePolicy.Policy.Minimum)
+            self.Header.addItem(spacerItem10)
             self.Button_Purchases = QtWidgets.QPushButton(parent=self.frame)
             self.Button_Purchases.setMinimumSize(QtCore.QSize(50, 50))
             self.Button_Purchases.setMaximumSize(QtCore.QSize(50, 50))
