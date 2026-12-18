@@ -349,8 +349,12 @@ def generate_of_drawings(numorder, list_drawings):
                     if item_type in ['TW+TE', 'TW+TE+TIT']:
                         df_final = df_temp[df_temp['item_type'] == item_type].copy()
 
-                        grouped_sensors = create_df_sensors(df_final)
+                        df_sensors= df_final[
+                            (df_final['of_sensor_drawing'].notna()) &
+                            (df_final['of_sensor_drawing'].astype(str).str.strip() != '')
+                        ].copy()
 
+                        grouped_sensors = create_df_sensors(df_sensors)
                         for _, row in grouped_sensors.iterrows():
                             writer = PdfWriter()
 
