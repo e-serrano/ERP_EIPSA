@@ -1106,7 +1106,7 @@ def level_matorder(proxy, model, numorder, numorder_pedmat, variable, state):
         """
         rows = []
         for item in illuminator_list:
-            code_ill, codefab_ill, tradcod, model, design, process, material, qty = item
+            code_ill, codefab_ill, tradcod, model, design, process, material, qty, supply = item
 
             parts = [p.strip() for p in str(tradcod).split("+")]
             for p in parts:
