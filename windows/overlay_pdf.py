@@ -151,8 +151,7 @@ def new_content_tags(value, type_eq):
     return io.BytesIO(pdf.output())
 
 
-
-
+# Color, OT y sello calidad
 def general_dwg(num_ot, material=None):
     """
     Generates a PDF containing a new content based on the specified value and equipment type.
@@ -215,7 +214,6 @@ def general_dwg(num_ot, material=None):
 
     return io.BytesIO(pdf.output())
 
-
 def general_dwg_landscape(num_ot, material=None):
     """
     Generates a PDF containing a new content based on the specified value and equipment type."
@@ -276,6 +274,7 @@ def general_dwg_landscape(num_ot, material=None):
     return io.BytesIO(pdf.output())
 
 
+# OT y numero de plano
 def drawing_number(num_order, info_drawing, counter):
     """
     Generates a PDF containing a new content based on the specified value and equipment type."
@@ -344,33 +343,6 @@ def drawing_number(num_order, info_drawing, counter):
 
     return io.BytesIO(pdf.output()), num_ot_text
 
-def drawing_number_x(num_order, info_drawing, counter):
-    """
-    Generates a PDF containing a new content based on the specified value and equipment type."
-    """
-    pdf = FPDF(unit='mm')
-    pdf.add_font('IDAutomationHC39M', '', str(get_path("Resources", "Iconos", "IDAutomationHC39M_Free.ttf")))
-    pdf.set_font("helvetica", "B", 12)
-    pdf.set_text_color(49, 49, 229)
-
-    pdf.add_page()
-
-    pdf.set_xy(163, 262)
-
-    pdf.cell(37, 7, f"{str(info_drawing[0].split('.')[0])}/{counter:02d}", align='C')
-
-    pdf.set_text_color(0, 0, 0)
-    pdf.set_font("IDAutomationHC39M", size=16)
-    pdf.set_x(-9)
-    pdf.set_y(160)
-    # with pdf.rotation(90):
-    #     pdf.cell(60, 10, "*" + num_ot_text + "*", align='C')
-    
-    pdf.set_font("helvetica", "B", 12)
-
-    return io.BytesIO(pdf.output())
-
-
 def drawing_number_landscape(num_order, info_drawing, counter):
     """
     Generates a PDF containing a new content based on the specified value and equipment type."
@@ -438,33 +410,8 @@ def drawing_number_landscape(num_order, info_drawing, counter):
 
     return io.BytesIO(pdf.output()), num_ot_text
 
-def drawing_number_landscape_x(num_order, info_drawing, counter):
-    """
-    Generates a PDF containing a new content based on the specified value and equipment type."
-    """
-    pdf = FPDF(unit='mm')
-    pdf.add_font('IDAutomationHC39M', '', str(get_path("Resources", "Iconos", "IDAutomationHC39M_Free.ttf")))
-    pdf.set_font("helvetica", "B", 12)
-    pdf.set_text_color(49, 49, 229)
 
-    pdf.add_page()
-
-    pdf.set_xy(18, 263)
-    with pdf.rotation(270):
-        pdf.cell(23, 4, f"{str(info_drawing[0].split('.')[0])}/{counter:02d}", align='C')
-
-    pdf.set_text_color(0, 0, 0)
-    pdf.set_font("IDAutomationHC39M", size=16)
-    pdf.set_x(160)
-    pdf.set_y(8)
-    # with pdf.rotation(90):
-    # pdf.cell(60, 10, "*" + num_ot_text + "*", align='C')
-
-    pdf.set_font("helvetica", "B", 12)
-
-    return io.BytesIO(pdf.output())
-
-
+# Cantidad, color material y numero de pedido
 def general_dwg_m(num_order, item_data, material=None):
     """
     Generates a PDF containing a new content based on the specified value and equipment type.
@@ -1457,6 +1404,8 @@ def welding_dwg_meterrun(num_order, material, flange_type, item_data):
 
     return io.BytesIO(pdf.output())
 
+
+
 def dwg_m_welding_32218_32219(num_order, material, item_data):
     """
     Generates a PDF containing a new content based on the specified value and equipment type.
@@ -1907,6 +1856,8 @@ def nipple_hex_dwg_level(num_order, material, item_data):
     pdf.cell(49, 9, str(num_order), align='C')
 
     return io.BytesIO(pdf.output())
+
+
 
 # Functions to create Dimensional drawings PDFs
 def loose_valves_dwg_dim(num_order, material, connection_1, connection_2, exterior_size, item_data):
@@ -3385,9 +3336,6 @@ def dwg_dim_thermowell(num_order: str, item_type: str, tag: str,
 
     # Drawing information
     write_revisions_horizontal(pdf, results_revisions)
-    # pdf.set_xy(21, 177.75)
-    # with pdf.rotation(270):
-    #     pdf.cell(10, 3, f"{drawing_date}", align='C')
 
     pdf.set_font("Helvetica", "", 10)
     pdf.set_xy(31, 256)
@@ -3564,9 +3512,6 @@ def dwg_dim_glass_level(num_order: str, tag: str, item_type: str,
     pdf.set_font("Helvetica", "", 6)
     # Drawing information
     write_revisions_horizontal(pdf, results_revisions)
-    # pdf.set_xy(21, 177.75)
-    # with pdf.rotation(270):
-    #     pdf.cell(10, 3, f"{drawing_date}", align='C')
 
     pdf.set_font("Helvetica", "", 10)
     pdf.set_xy(31, 256)
@@ -4032,7 +3977,7 @@ def dwg_of_ms_ro(num_order: str, count_drawings,
         pdf.cell(9, 5, str(stages_number), align='C')
         pdf.cell(22, 5, '', align='C')
         pdf.fixed_height_multicell(26, 5, str(plate_material), 'C')
-    
+
     pdf.set_xy(53, 206)
     with pdf.rotation(270):
         pdf.cell(9, 5, str(int(stages_number) - 1), align='C')
