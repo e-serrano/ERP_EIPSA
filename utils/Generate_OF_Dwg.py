@@ -268,13 +268,13 @@ def generate_of_drawings(numorder, list_drawings):
                                 pdf_buffer = dwg_of_op_ro_rf(item_type, numorder, count_of_drawings, row["connection"], row["element_material"], row["gasket_material"], row["of_drawing"], row["of_drawing_rev"],
                                                                 row["handle_height"], row["handle_width"], row["handle_thickness"], row["plate_c_dim"], row["plate_ext_diam"], row["plate_type"],
                                                                 zip(row["tag"], row["line_size"], row["rating"], row["facing"], row["schedule"], row["element_material"], row["pipe_int_diam"],
-                                                                row["orif_diam"], row["plate_thk"], row["dv_diam"], row["w_diam"], row["count"], row["of_drawing_rev"]))
+                                                                row["orif_diam"], row["plate_thk"], row["dv_diam"], row["m_diam"], row["w_diam"], row["count"], row["of_drawing_rev"]))
 
                             elif 'RTJ' in row['connection']:
                                 pdf_buffer = dwg_of_op_ro_rtj(item_type, numorder, count_of_drawings, row["connection"], row["element_material"], row["gasket_material"], row["of_drawing"], row["of_drawing_rev"],
-                                                                row["plate_c_dim"], row["rtj_thickness"], row["plate_type"], row["handle_height"],
+                                                                row["plate_c_dim"], row["rtj_thickness"], row["plate_type"], row["handle_height"], row["rtj_porta_material"],
                                                                 zip(row["tag"], row["line_size"], row["rating"], row["facing"], row["schedule"], row["element_material"], row["pipe_int_diam"],
-                                                                row["orif_diam"], row["plate_thk"], row["dv_diam"], row["w_diam"], row["count"]))
+                                                                row["orif_diam"], row["plate_thk"], row["dv_diam"], row["m_diam"], row["w_diam"], row["count"]))
 
                             pdf_overlay = PdfReader(pdf_buffer)
 
@@ -482,16 +482,25 @@ def create_df_orifice_plates(dataframe):
     lambda row: row['line_size'].split('"/')[1] if '"/' in row['line_size'] else row['line_size'] + " " + row['rating'] + "# " + row['facing'],
     axis=1)
 
-    df_plates['w_diam'] = df_plates.apply(
-    lambda row: str(0.5 + float(row['dv_diam'].split('=')[1].replace(',','.')) / 2) if str(row['dv_diam']) not in ('None', '', 'N/A', 'N.A.') else '',
+    df_plates['rtj_internal_diameter'] = df_plates.apply(
+    lambda row: check_rtj_dimensions(row['line_size'].split('"/')[1] if '"/' in row['line_size'] else row['line_size'] + " " + row['rating']) if row['facing'] == 'RTJ' else None,
     axis=1)
+
+    df_plates['w_diam'] = df_plates.apply(
+        lambda row: str((float(row['pipe_int_diam']) - float(row['dv_diam'].strip().split('=')[1].replace(',','.'))) / 2 - 0.5) if (str(row['dv_diam']) not in ('None', '', 'N/A', 'N.A.') and pd.notna(row['dv_diam'])) else None,
+        axis=1)
+
+    df_plates['m_diam'] = df_plates.apply(
+        lambda row: (str(round(float(row['pipe_int_diam']) / 2 - float(row['w_diam']), 2)) if row['facing'] != 'RTJ' else
+                    str(round(float(row['rtj_internal_diameter']) / 2 - float(row['w_diam']), 2))) if row['w_diam'] else None,
+        axis=1)
 
     df_plates = df_plates.sort_values(by="tag")
 
     grouped_plates = df_plates.groupby(['plate_type', 'of_drawing_path', 'connection', 'of_drawing', 'of_drawing_date',
-        'plate_ext_diam', 'plate_c_dim', 'handle_height', 'handle_width', 'handle_thickness', 'rtj_thickness', 'gasket_material']).agg(
+        'plate_ext_diam', 'plate_c_dim', 'handle_height', 'handle_width', 'handle_thickness', 'rtj_thickness', 'gasket_material', 'rtj_porta_material']).agg(
         {"tag": list, "line_size": list, "rating": list, "facing": list, "schedule": list, "element_material": list, "pipe_int_diam": list,
-        "orif_diam": list, "plate_thk": list, "dv_diam": list, "w_diam": list, 'of_drawing_rev': list}
+        "orif_diam": list, "plate_thk": list, "dv_diam": list, "w_diam": list, "m_diam": list, 'of_drawing_rev': list}
         ).reset_index()
 
     grouped_plates["count"] = grouped_plates["tag"].apply(lambda x: [1] * len(x))
@@ -542,3 +551,18 @@ def create_df_multistage_ro(dataframe):
     grouped_ms_ro["count"] = grouped_ms_ro["tag"].apply(lambda x: [1] * len(x))
     
     return grouped_ms_ro
+
+def check_rtj_dimensions(connection):
+    if not connection:
+        return 0
+
+    query = 'SELECT internal_plate_size FROM validation_data.flow_rtj_plate_dimensions WHERE plate_size = %s'
+    with Database_Connection(config_database()) as conn:
+        with conn.cursor() as cur:
+            cur.execute(query, (connection, ))
+            results = cur.fetchall()
+
+    if not results[0][0]:
+        return 0
+
+    return float(results[0][0])
